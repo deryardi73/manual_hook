@@ -1,0 +1,25 @@
+From 7fcefe22556e716cf1cffcc5efb2b276a9fd73d4 Mon Sep 17 00:00:00 2001
+From: deryardi73 <deryardi73@gmail.com>
+Date: Thu, 31 Dec 2026 04:52:44 +0000
+Subject: [PATCH] ipmr: drop DEV_STATS_INC, not available in this tree
+
+---
+ net/ipv4/ipmr.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/net/ipv4/ipmr.c b/net/ipv4/ipmr.c
+index c86b094fd..32691c95d 100644
+--- a/net/ipv4/ipmr.c
++++ b/net/ipv4/ipmr.c
+@@ -535,7 +535,7 @@ static netdev_tx_t reg_vif_xmit(struct sk_buff *skb, struct net_device *dev)
+ 	int err;
+ 
+ 	if (skb->protocol != htons(ETH_P_IP) || !pskb_inet_may_pull(skb)) {
+-		DEV_STATS_INC(dev, tx_errors);
++		dev->stats.tx_errors++;
+ 		kfree_skb(skb);
+ 		return NETDEV_TX_OK;
+ 	}
+-- 
+2.43.0
+
