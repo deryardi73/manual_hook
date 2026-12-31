@@ -1,0 +1,53 @@
+From 2865f839e36b4056c83e33ee626aa0da17d2ca75 Mon Sep 17 00:00:00 2001
+From: deryardi73 <deryardi73@gmail.com>
+Date: Thu, 31 Dec 2026 03:52:00 +0000
+Subject: [PATCH] iommu/dma: fix overflow error path in
+ iommu_dma_prepare_map_sg
+
+CIP's overflow checks landed in the split prepare helper, which has no
+out_restore_sg label. Restore the touched entries there and return 0.
+---
+ drivers/iommu/dma-iommu.c        | 7 +++++++
+ drivers/iommu/dma-mapping-fast.c | 2 ++
+ 2 files changed, 9 insertions(+)
+
+diff --git a/drivers/iommu/dma-iommu.c b/drivers/iommu/dma-iommu.c
+index e8743c440..bb4c01932 100644
+--- a/drivers/iommu/dma-iommu.c
++++ b/drivers/iommu/dma-iommu.c
+@@ -996,6 +996,11 @@ size_t iommu_dma_prepare_map_sg(struct device *dev, struct iova_domain *iovad,
+ 	}
+ 
+ 	return iova_len;
++
++out_restore_sg:
++	/* only entries up to the current one have been modified */
++	iommu_dma_invalidate_sg(sg, i + 1);
++	return 0;
+ }
+ 
+ int iommu_dma_map_sg(struct device *dev, struct scatterlist *sg,
+@@ -1014,6 +1019,8 @@ int iommu_dma_map_sg(struct device *dev, struct scatterlist *sg,
+ 	iovad = &cookie->iovad;
+ 
+ 	iova_len = iommu_dma_prepare_map_sg(dev, iovad, sg, nents);
++	if (!iova_len)
++		return 0;
+ 
+ 	iova = iommu_dma_alloc_iova(domain, iova_len, dma_get_mask(dev), dev);
+ 	if (!iova) {
+diff --git a/drivers/iommu/dma-mapping-fast.c b/drivers/iommu/dma-mapping-fast.c
+index c3b5e8285..c84dffd10 100644
+--- a/drivers/iommu/dma-mapping-fast.c
++++ b/drivers/iommu/dma-mapping-fast.c
+@@ -562,6 +562,8 @@ static int fast_smmu_map_sg(struct device *dev, struct scatterlist *sg,
+ 	size_t unused;
+ 
+ 	iova_len = iommu_dma_prepare_map_sg(dev, mapping->iovad, sg, nents);
++	if (!iova_len)
++		return 0;
+ 
+ 	spin_lock_irqsave(&mapping->lock, flags);
+ 	iova = __fast_smmu_alloc_iova(mapping, attrs, iova_len);
+-- 
+2.43.0
